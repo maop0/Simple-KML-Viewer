@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fa">
-  <title>航迹图 · KML 查看器</title>
+  <title>Flight Path · KML Viewer</title>
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="preconnect" href="https://tile.openstreetmap.org">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -24,6 +24,10 @@
     .btn:hover { border-color:#a8caff; color:var(--blue); background:#f6faff; }
     .btn.primary { color:white; border-color:var(--blue); background:var(--blue); box-shadow:0 3px 8px #1677ff30; }
     .btn.primary:hover { background:#0868ed; }
+    .language-picker { position:relative; }
+    .language-menu { position:absolute; z-index:1000; top:calc(100% + 8px); right:0; min-width:150px; padding:5px; border:1px solid var(--line); border-radius:10px; background:white; box-shadow:0 8px 24px #18344a20; }
+    .language-option { display:block; width:100%; padding:9px 10px; border:0; border-radius:7px; background:white; color:var(--ink); text-align:left; font:inherit; font-size:13px; cursor:pointer; }
+    .language-option:hover, .language-option[aria-checked="true"] { background:#f0f6ff; color:var(--blue); }
     .layout { min-height:0; display:grid; grid-template-columns:330px minmax(0,1fr); }
     .sidebar { position:relative; z-index:400; overflow:auto; padding:20px 18px; border-right:1px solid var(--line); background:var(--panel); }
     .eyebrow { color:#8392a0; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
@@ -92,70 +96,169 @@
 <body>
   <main class="app">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">⌁</span><span>航迹图<small>KML 轨迹查看器</small></span></div>
-      <div class="file-name" id="fileName">尚未打开文件</div>
-      <button class="btn" id="fitButton" type="button" disabled>适配航迹</button>
-      <button class="btn primary" id="openButton" type="button">打开 KML</button>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">⌁</span><span><span data-i18n="brand">Flight Path</span><small data-i18n="brandSubtitle">KML Track Viewer</small></span></div>
+      <div class="file-name" id="fileName" data-i18n="noFile">No file open</div>
+      <div class="language-picker" id="languagePicker">
+        <button class="btn" id="languageButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="languageMenu"><span id="languageLabel">简中</span> <span aria-hidden="true">▾</span></button>
+        <div class="language-menu hidden" id="languageMenu" role="menu" aria-label="Language">
+          <button class="language-option" type="button" role="menuitemradio" data-language="zh-Hans">简体中文</button>
+          <button class="language-option" type="button" role="menuitemradio" data-language="zh-Hant">繁體中文</button>
+          <button class="language-option" type="button" role="menuitemradio" data-language="en">English</button>
+        </div>
+      </div>
+      <button class="btn" id="fitButton" type="button" disabled data-i18n="fitRoute">Fit route</button>
+      <button class="btn primary" id="openButton" type="button" data-i18n="openKml">Open KML</button>
       <input class="hidden" id="fileInput" type="file" accept=".kml,application/vnd.google-earth.kml+xml,application/xml,text/xml">
     </header>
     <div class="layout">
       <aside class="sidebar">
-        <div class="eyebrow">FLIGHT OVERVIEW</div>
-        <h1 class="route-title" id="routeTitle">等待载入航迹</h1>
-        <div class="subtle" id="routeSubtitle">选择或拖入 KML 文件，在地图上查看路线。</div>
+        <div class="eyebrow" data-i18n="overview">FLIGHT OVERVIEW</div>
+        <h1 class="route-title" id="routeTitle" data-i18n="waitingRoute">Waiting for a route</h1>
+        <div class="subtle" id="routeSubtitle" data-i18n="routeInstructions">Choose or drop a KML file to view its route on the map.</div>
 
         <div class="dropzone" id="dropzone">
-          <div class="drop-title">导入 KML 航迹</div>
-          <div class="drop-row"><span class="subtle">支持 .kml 文件，也可以拖到这里</span><button class="btn" id="browseButton" type="button">浏览</button></div>
+          <div class="drop-title" data-i18n="importRoute">Import KML route</div>
+          <div class="drop-row"><span class="subtle" data-i18n="dropInstructions">KML files are supported. You can also drop one here.</span><button class="btn" id="browseButton" type="button" data-i18n="browse">Browse</button></div>
           <div class="error hidden" id="errorMessage" role="alert"></div>
         </div>
 
         <section class="section">
-          <div class="section-heading"><span>航程摘要</span><span class="tag" id="pointCount">0 个点</span></div>
+          <div class="section-heading"><span data-i18n="routeSummary">Route summary</span><span class="tag" id="pointCount">0</span></div>
           <div class="stats">
-            <div class="stat"><div class="stat-label">有记录路段长度</div><div class="stat-value" id="distance">—</div></div>
-            <div class="stat"><div class="stat-label">飞行时长</div><div class="stat-value" id="duration">—</div></div>
-            <div class="stat"><div class="stat-label">起飞时间</div><div class="stat-value small" id="startTime">—</div></div>
-            <div class="stat"><div class="stat-label">抵达时间</div><div class="stat-value small" id="endTime">—</div></div>
+            <div class="stat"><div class="stat-label" data-i18n="recordedDistance">Recorded distance</div><div class="stat-value" id="distance">—</div></div>
+            <div class="stat"><div class="stat-label" data-i18n="flightDuration">Flight duration</div><div class="stat-value" id="duration">—</div></div>
+            <div class="stat"><div class="stat-label" data-i18n="departureTime">Departure time</div><div class="stat-value small" id="startTime">—</div></div>
+            <div class="stat"><div class="stat-label" data-i18n="arrivalTime">Arrival time</div><div class="stat-value small" id="endTime">—</div></div>
           </div>
         </section>
 
         <section class="section">
-          <div class="section-heading">数据连续性 <span class="tag">点距 &gt; 2 km</span></div>
+          <div class="section-heading"><span data-i18n="continuity">Data continuity</span> <span class="tag" data-i18n="gapThreshold">Gap &gt; 10 km</span></div>
           <div class="stats">
-            <div class="stat"><div class="stat-label">长间隔区段</div><div class="stat-value" id="gapCount">—</div></div>
-            <div class="stat"><div class="stat-label">最大未连接点距</div><div class="stat-value" id="largestGap">—</div></div>
+            <div class="stat"><div class="stat-label" data-i18n="longGaps">Long gaps</div><div class="stat-value" id="gapCount">—</div></div>
+            <div class="stat"><div class="stat-label" data-i18n="largestGap">Largest unconnected gap</div><div class="stat-value" id="largestGap">—</div></div>
           </div>
-          <div class="subtle" style="margin-top:10px">圆点是文件中的实际记录位置。虚线仅连接相邻记录，不代表中间有采样；相邻点直线距离超过 2 公里时不连线，并以橙色圆环标出跨过间隔后的记录点。</div>
+          <div class="subtle" style="margin-top:10px" data-i18n="continuityHelp">Dots show recorded positions from the file. Dashed lines connect adjacent records only and do not imply samples in between. Segments over 10 km are not connected; an orange ring marks the record after each gap.</div>
         </section>
 
         <section class="section">
-          <div class="section-heading">航迹端点</div>
+          <div class="section-heading" data-i18n="endpoints">Route endpoints</div>
           <div class="timeline">
-            <div class="place"><span class="place-dot"></span><div class="place-body"><div class="place-label">起点</div><div class="place-time" id="startDetail">—</div><div class="place-coord" id="startCoord">—</div></div></div>
-            <div class="place"><span class="place-dot end"></span><div class="place-body"><div class="place-label">终点</div><div class="place-time" id="endDetail">—</div><div class="place-coord" id="endCoord">—</div></div></div>
+            <div class="place"><span class="place-dot"></span><div class="place-body"><div class="place-label" data-i18n="start">Start</div><div class="place-time" id="startDetail">—</div><div class="place-coord" id="startCoord">—</div></div></div>
+            <div class="place"><span class="place-dot end"></span><div class="place-body"><div class="place-label" data-i18n="end">End</div><div class="place-time" id="endDetail">—</div><div class="place-coord" id="endCoord">—</div></div></div>
           </div>
         </section>
         <section class="section">
-          <div class="section-heading">地图图例</div>
+          <div class="section-heading" data-i18n="legend">Map legend</div>
           <div class="timeline">
-            <div class="timeline-row"><span class="legend-point" style="background:#1677ff"></span>实际数据点</div>
-            <div class="timeline-row"><span class="legend-line" style="background:repeating-linear-gradient(90deg,#7f9fbd 0 3px,transparent 3px 6px)"></span>点间连接（无采样）</div>
-            <div class="timeline-row"><span class="legend-point" style="background:#fff;border:2px solid #e58b20;width:10px;height:10px"></span>与前一点距 &gt; 2 km</div>
-            <div class="timeline-row"><span class="legend-point"></span>起点 <span class="legend-point end" style="margin-left:8px"></span>终点</div>
+            <div class="timeline-row"><span class="legend-point" style="background:#1677ff"></span><span data-i18n="actualPoint">Recorded point</span></div>
+            <div class="timeline-row"><span class="legend-line" style="background:repeating-linear-gradient(90deg,#7f9fbd 0 3px,transparent 3px 6px)"></span><span data-i18n="connection">Connection between points (no samples)</span></div>
+            <div class="timeline-row"><span class="legend-point" style="background:#fff;border:2px solid #e58b20;width:10px;height:10px"></span><span data-i18n="gapMarker">More than 10 km from previous point</span></div>
+            <div class="timeline-row"><span class="legend-point"></span><span data-i18n="start">Start</span> <span class="legend-point end" style="margin-left:8px"></span><span data-i18n="end">End</span></div>
           </div>
         </section>
       </aside>
-      <section class="map-wrap" aria-label="航迹地图">
+      <section class="map-wrap" aria-label="Route map" data-i18n-aria="mapLabel">
         <div id="map"></div>
-        <div class="map-tools"><button class="btn" id="fitMapButton" type="button" disabled>⌖　定位航迹</button></div>
-        <div class="empty" id="emptyState"><div class="empty-card"><div class="empty-icon">⌁</div><h2>在地图上查看你的 KML 轨迹</h2><p>打开一个 KML 文件，航迹会自动绘制在地图上。支持航班轨迹、GPS 记录和其他包含点或线的 KML 文件。</p></div></div>
+        <div class="map-tools"><button class="btn" id="fitMapButton" type="button" disabled>⌖　<span data-i18n="locateRoute">Locate route</span></button></div>
+        <div class="empty" id="emptyState"><div class="empty-card"><div class="empty-icon">⌁</div><h2 data-i18n="emptyTitle">View your KML route on the map</h2><p data-i18n="emptyHelp">Open a KML file and its route will be drawn on the map. Flight paths, GPS tracks, and other KML files containing points or lines are supported.</p></div></div>
       </section>
     </div>
   </main>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script>
     (() => {
+      const messages = {
+        'zh-Hans': {
+          brand:'航迹图', brandSubtitle:'KML 轨迹查看器', noFile:'尚未打开文件', fitRoute:'适配航迹', openKml:'打开 KML', overview:'航迹总览', waitingRoute:'等待载入航迹', routeInstructions:'选择或拖入 KML 文件，在地图上查看路线。', importRoute:'导入 KML 航迹', dropInstructions:'支持 .kml 文件，也可以拖到这里', browse:'浏览', routeSummary:'航程摘要', pointCount:n=>`${Number(n).toLocaleString('zh-CN')} 个点`, recordedDistance:'有记录路段长度', flightDuration:'飞行时长', departureTime:'起飞时间', arrivalTime:'抵达时间', continuity:'数据连续性', gapThreshold:'点距 > 10 km', longGaps:n=>`${Number(n).toLocaleString('zh-CN')} 段`, largestGap:'最大未连接点距', continuityHelp:'圆点是文件中的实际记录位置。虚线仅连接相邻记录，不代表中间有采样；相邻点直线距离超过 10 公里时不连线，并以橙色圆环标出跨过间隔后的记录点。', endpoints:'航迹端点', start:'起点', end:'终点', legend:'地图图例', actualPoint:'实际数据点', connection:'点间连接（无采样）', gapMarker:'与前一点距 > 10 km', mapLabel:'航迹地图', locateRoute:'定位航迹', emptyTitle:'在地图上查看你的 KML 轨迹', emptyHelp:'打开一个 KML 文件，航迹会自动绘制在地图上。支持航班轨迹、GPS 记录和其他包含点或线的 KML 文件。', switchLanguage:'选择语言', languageMenu:'选择语言', routeTypePoints:'位置点轨迹', routeTypeLines:'线段轨迹', untitledRoute:'未命名航迹', gapPopupTitle:'长间隔后的记录点', fromPrevious:'与前一记录点相距', gapThresholdShort:'超过 10 公里阈值', pointPopupTitle:'实际数据点', timeMissing:'时间未提供', altitude:'高度', recordPoint:'记录点', invalidDrop:'请拖入 .kml 文件。', invalidKml:'文件不是有效的 KML/XML。', noCoordinates:'没有找到可显示的坐标点或路线。', unreadableKml:'无法读取这个 KML 文件。', readFailed:'读取文件失败，请重试。', hours:'小时', minutes:'分钟', meters:'米', km:'公里'
+        },
+        en: {
+          brand:'Flight Path', brandSubtitle:'KML Track Viewer', noFile:'No file open', fitRoute:'Fit route', openKml:'Open KML', overview:'FLIGHT OVERVIEW', waitingRoute:'Waiting for a route', routeInstructions:'Choose or drop a KML file to view its route on the map.', importRoute:'Import KML route', dropInstructions:'KML files are supported. You can also drop one here.', browse:'Browse', routeSummary:'Route summary', pointCount:n=>`${Number(n).toLocaleString('en')} ${Number(n) === 1 ? 'point' : 'points'}`, recordedDistance:'Recorded distance', flightDuration:'Flight duration', departureTime:'Departure time', arrivalTime:'Arrival time', continuity:'Data continuity', gapThreshold:'Gap > 10 km', longGaps:n=>`${Number(n).toLocaleString('en')} ${Number(n) === 1 ? 'segment' : 'segments'}`, largestGap:'Largest unconnected gap', continuityHelp:'Dots show recorded positions from the file. Dashed lines connect adjacent records only and do not imply samples in between. Segments over 10 km are not connected; an orange ring marks the record after each gap.', endpoints:'Route endpoints', start:'Start', end:'End', legend:'Map legend', actualPoint:'Recorded point', connection:'Connection between points (no samples)', gapMarker:'More than 10 km from previous point', mapLabel:'Route map', locateRoute:'Locate route', emptyTitle:'View your KML route on the map', emptyHelp:'Open a KML file and its route will be drawn on the map. Flight paths, GPS tracks, and other KML files containing points or lines are supported.', switchLanguage:'Choose language', languageMenu:'Choose language', routeTypePoints:'Point route', routeTypeLines:'Line route', untitledRoute:'Untitled route', gapPopupTitle:'Record after a long gap', fromPrevious:'Distance from previous record', gapThresholdShort:'Exceeds the 10 km threshold', pointPopupTitle:'Recorded point', timeMissing:'Time not provided', altitude:'Altitude', recordPoint:'Point', invalidDrop:'Please drop a .kml file.', invalidKml:'This is not a valid KML/XML file.', noCoordinates:'No displayable coordinates or routes were found.', unreadableKml:'Unable to read this KML file.', readFailed:'Could not read the file. Please try again.', hours:'hr', minutes:'min', meters:'m', km:'km'
+        },
+        'zh-Hant': {
+          brand:'航跡圖', brandSubtitle:'KML 航跡檢視器', noFile:'尚未開啟檔案', fitRoute:'適配航跡', openKml:'開啟 KML', overview:'航跡總覽', waitingRoute:'等待載入航跡', routeInstructions:'選擇或拖入 KML 檔案，即可在地圖上查看路線。', importRoute:'匯入 KML 航跡', dropInstructions:'支援 .kml 檔案，也可以拖曳到這裡', browse:'瀏覽', routeSummary:'航程摘要', pointCount:n=>`${Number(n).toLocaleString('zh-TW')} 個點`, recordedDistance:'有記錄路段長度', flightDuration:'飛行時間', departureTime:'起飛時間', arrivalTime:'抵達時間', continuity:'資料連續性', gapThreshold:'點距 > 10 km', longGaps:n=>`${Number(n).toLocaleString('zh-TW')} 段`, largestGap:'最大未連接點距', continuityHelp:'圓點是檔案中的實際記錄位置。虛線僅連接相鄰記錄，不代表中間有取樣；相鄰點直線距離超過 10 公里時不連線，並以橘色圓環標示跨過間隔後的記錄點。', endpoints:'航跡端點', start:'起點', end:'終點', legend:'地圖圖例', actualPoint:'實際資料點', connection:'點間連線（無取樣）', gapMarker:'與前一點距離 > 10 km', mapLabel:'航跡地圖', locateRoute:'定位航跡', emptyTitle:'在地圖上查看你的 KML 航跡', emptyHelp:'開啟 KML 檔案後，航跡會自動繪製在地圖上。支援航班航跡、GPS 記錄，以及其他包含點或線的 KML 檔案。', switchLanguage:'選擇語言', languageMenu:'選擇語言', routeTypePoints:'位置點航跡', routeTypeLines:'線段航跡', untitledRoute:'未命名航跡', gapPopupTitle:'長間隔後的記錄點', fromPrevious:'與前一記錄點相距', gapThresholdShort:'超過 10 公里門檻', pointPopupTitle:'實際資料點', timeMissing:'未提供時間', altitude:'高度', recordPoint:'記錄點', invalidDrop:'請拖入 .kml 檔案。', invalidKml:'檔案不是有效的 KML/XML。', noCoordinates:'找不到可顯示的座標點或路線。', unreadableKml:'無法讀取這個 KML 檔案。', readFailed:'讀取檔案失敗，請重試。', hours:'小時', minutes:'分鐘', meters:'公尺', km:'公里'
+        }
+      };
+      let currentLanguage;
+      let lastRouteDisplay = null;
+      try {
+        const savedLanguage = localStorage.getItem('kml-viewer-language');
+        currentLanguage = ['en', 'zh-Hans', 'zh-Hant'].includes(savedLanguage) ? savedLanguage : null;
+      } catch (_) {
+        currentLanguage = null;
+      }
+      if (!currentLanguage) {
+        const preferredLanguage = (navigator.languages || [navigator.language || 'en']).find(language => /^(zh|en)(-|$)/i.test(language)) || navigator.language || 'en';
+        if (/^zh/i.test(preferredLanguage)) {
+          currentLanguage = /(^|-)Hant(-|$)|-(TW|HK|MO)(-|$)/i.test(preferredLanguage) ? 'zh-Hant' : 'zh-Hans';
+        } else currentLanguage = 'en';
+      }
+      const t = (key, ...args) => {
+        const value = messages[currentLanguage][key];
+        return typeof value === 'function' ? value(...args) : (value ?? key);
+      };
+      function applyLanguage() {
+        const locale = currentLanguage === 'zh-Hans' ? 'zh-CN' : currentLanguage === 'zh-Hant' ? 'zh-TW' : 'en';
+        document.documentElement.lang = locale;
+        document.title = currentLanguage === 'en' ? 'Flight Path · KML Viewer' : currentLanguage === 'zh-Hans' ? '航迹图 · KML 查看器' : '航跡圖 · KML 檢視器';
+        document.querySelectorAll('[data-i18n]').forEach(element => { element.textContent = t(element.dataset.i18n); });
+        document.querySelectorAll('[data-i18n-aria]').forEach(element => { element.setAttribute('aria-label', t(element.dataset.i18nAria)); });
+        document.getElementById('languageLabel').textContent = currentLanguage === 'zh-Hans' ? '简中' : currentLanguage === 'zh-Hant' ? '繁中' : 'EN';
+        document.getElementById('languageButton').setAttribute('aria-label', t('switchLanguage'));
+        document.getElementById('languageMenu').setAttribute('aria-label', t('languageMenu'));
+        document.querySelectorAll('[data-language]').forEach(option => option.setAttribute('aria-checked', String(option.dataset.language === currentLanguage)));
+        if (!lastRouteDisplay) document.getElementById('pointCount').textContent = t('pointCount', 0);
+        refreshLocalizedData();
+      }
+      function refreshLocalizedData() {
+        if (lastRouteDisplay) showData(lastRouteDisplay.data, lastRouteDisplay.filename, false);
+      }
+      const languageButton = document.getElementById('languageButton');
+      const languageMenu = document.getElementById('languageMenu');
+      const languagePicker = document.getElementById('languagePicker');
+      languageButton.addEventListener('click', () => {
+        const isOpen = languageMenu.classList.toggle('hidden') === false;
+        languageButton.setAttribute('aria-expanded', String(isOpen));
+      });
+      languageMenu.addEventListener('click', event => {
+        const option = event.target.closest('[data-language]');
+        if (!option) return;
+        currentLanguage = option.dataset.language;
+        try { localStorage.setItem('kml-viewer-language', currentLanguage); } catch (_) {}
+        applyLanguage();
+        languageMenu.classList.add('hidden');
+        languageButton.setAttribute('aria-expanded', 'false');
+        languageButton.focus();
+      });
+      document.addEventListener('click', event => {
+        if (!languagePicker.contains(event.target)) {
+          languageMenu.classList.add('hidden');
+          languageButton.setAttribute('aria-expanded', 'false');
+        }
+      });
+      languagePicker.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !languageMenu.classList.contains('hidden')) {
+          languageMenu.classList.add('hidden');
+          languageButton.setAttribute('aria-expanded', 'false');
+          languageButton.focus();
+          return;
+        }
+        const options = [...languageMenu.querySelectorAll('[data-language]')];
+        const activeIndex = options.indexOf(document.activeElement);
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (languageMenu.classList.contains('hidden')) {
+            languageMenu.classList.remove('hidden');
+            languageButton.setAttribute('aria-expanded', 'true');
+            options[event.key === 'ArrowDown' ? 0 : options.length - 1].focus();
+          } else {
+            const offset = event.key === 'ArrowDown' ? 1 : -1;
+            options[(activeIndex + offset + options.length) % options.length].focus();
+          }
+        }
+      });
+      applyLanguage();
+
       const map = L.map('map', {
         zoomControl: true,
         preferCanvas: true,
@@ -192,7 +295,7 @@
       for (const eventName of ['dragleave', 'drop']) dropzone.addEventListener(eventName, event => { event.preventDefault(); dropzone.classList.remove('dragging'); });
       dropzone.addEventListener('drop', event => {
         const file = [...(event.dataTransfer?.files || [])].find(candidate => candidate.name.toLowerCase().endsWith('.kml'));
-        if (file) readFile(file); else showError('请拖入 .kml 文件。');
+        if (file) readFile(file); else showError(t('invalidDrop'));
       });
       document.getElementById('fitButton').addEventListener('click', fitRoute);
       document.getElementById('fitMapButton').addEventListener('click', fitRoute);
@@ -203,15 +306,15 @@
         reader.onload = () => {
           try {
             const xml = new DOMParser().parseFromString(String(reader.result), 'application/xml');
-            if (xml.querySelector('parsererror')) throw new Error('文件不是有效的 KML/XML。');
+            if (xml.querySelector('parsererror')) throw new Error(t('invalidKml'));
             const data = parseKml(xml, file.name);
-            if (!data.points.length && !data.lines.length) throw new Error('没有找到可显示的坐标点或路线。');
+            if (!data.points.length && !data.lines.length) throw new Error(t('noCoordinates'));
             showData(data, file.name);
           } catch (error) {
-            showError(error instanceof Error ? error.message : '无法读取这个 KML 文件。');
+            showError(error instanceof Error ? error.message : t('unreadableKml'));
           }
         };
-        reader.onerror = () => showError('读取文件失败，请重试。');
+        reader.onerror = () => showError(t('readFailed'));
         reader.readAsText(file);
       }
 
@@ -222,7 +325,7 @@
           return found ? found.textContent.trim() : '';
         };
         const doc = xml.getElementsByTagNameNS('*', 'Document')[0] || xml.documentElement;
-        const title = firstText(doc, 'name') || filename.replace(/\.kml$/i, '');
+        const title = firstText(doc, 'name') || filename.replace(/\.kml$/i, '') || t('untitledRoute');
         const placemarks = all(xml, 'Placemark');
         const points = [];
         const lines = [];
@@ -251,7 +354,8 @@
         return { lng: parts[0], lat: parts[1], altitude: Number.isFinite(parts[2]) ? parts[2] : null };
       }
 
-      function showData(data, filename) {
+      function showData(data, filename, shouldFit = true) {
+        lastRouteDisplay = { data, filename };
         if (routeLayer) map.removeLayer(routeLayer);
         if (endpointLayer) map.removeLayer(endpointLayer);
         routeLayer = L.layerGroup();
@@ -267,7 +371,7 @@
             const previous = data.points[index - 1];
             const point = data.points[index];
             const gapDistanceMeters = haversineDistanceMeters(previous, point);
-            const isGap = gapDistanceMeters > 2000;
+            const isGap = gapDistanceMeters > 10000;
             if (isGap) {
               gapCount++;
               largestGapMeters = Math.max(largestGapMeters, gapDistanceMeters);
@@ -291,17 +395,17 @@
               const gapMeters = gapEndpointDistances.get(index);
               L.circleMarker([point.lat, point.mapLng], {
                 radius: 5, color: '#e58b20', weight: 1.5, fillColor: '#fff', fillOpacity: .95
-              }).bindPopup(`<div class="popup-title">长间隔后的记录点</div><div class="popup-sub">与前一记录点相距 ${formatDistance(gapMeters)}<br>超过 2 公里阈值</div>`).addTo(routeLayer);
+              }).bindPopup(`<div class="popup-title">${t('gapPopupTitle')}</div><div class="popup-sub">${t('fromPrevious')} ${formatDistance(gapMeters)}<br>${t('gapThresholdShort')}</div>`).addTo(routeLayer);
             }
             const marker = L.circleMarker([point.lat, point.mapLng], {
               radius: 2.7, color: '#fff', weight: .8, fillColor: '#1677ff', fillOpacity: .95
             });
             const details = [
-              point.time || '时间未提供',
-              point.altitude !== null ? `高度：${Math.round(point.altitude).toLocaleString()} m` : '',
-              `记录点 ${index + 1} / ${data.points.length}`
+              point.time || t('timeMissing'),
+              point.altitude !== null ? `${t('altitude')}: ${Math.round(point.altitude).toLocaleString(numberLocale())} ${t('meters')}` : '',
+              `${t('recordPoint')} ${index + 1} / ${data.points.length}`
             ].filter(Boolean).map(escapeHtml).join('<br>');
-            marker.bindPopup(`<div class="popup-title">实际数据点</div><div class="popup-sub">${details}</div>`);
+            marker.bindPopup(`<div class="popup-title">${t('pointPopupTitle')}</div><div class="popup-sub">${details}</div>`);
             marker.addTo(routeLayer);
           }
         } else {
@@ -317,8 +421,8 @@
         }
 
         const endpoints = data.points.length ? [data.points[0], data.points[data.points.length - 1]] : data.lines.length ? [data.lines[0][0], data.lines[data.lines.length - 1].at(-1)] : [];
-        if (endpoints[0]) addEndpoint(endpoints[0], '起点', '#35a879');
-        if (endpoints[1] && (endpoints[0].lat !== endpoints[1].lat || endpoints[0].lng !== endpoints[1].lng)) addEndpoint(endpoints[1], '终点', '#f05a66');
+        if (endpoints[0]) addEndpoint(endpoints[0], t('start'), '#35a879');
+        if (endpoints[1] && (endpoints[0].lat !== endpoints[1].lat || endpoints[0].lng !== endpoints[1].lng)) addEndpoint(endpoints[1], t('end'), '#f05a66');
         routeLayer.addTo(map);
         endpointLayer.addTo(map);
         currentBounds = bounds.isValid() ? bounds : null;
@@ -336,7 +440,7 @@
         const recordedDistanceMeters = data.points.length > 1
           ? data.points.slice(1).reduce((sum, point, i) => {
               const segmentDistance = haversineDistanceMeters(data.points[i], point);
-              if (segmentDistance > 2000) return sum;
+              if (segmentDistance > 10000) return sum;
               return sum + segmentDistance;
             }, 0)
           : data.lines.reduce((sum, line) => sum + line.slice(1).reduce((segmentSum, point, i) => segmentSum + haversineDistanceMeters(line[i], point), 0), 0);
@@ -345,29 +449,29 @@
         const elapsedMs = startDate && endDate ? endDate - startDate : NaN;
 
         document.getElementById('routeTitle').textContent = data.title;
-        document.getElementById('routeSubtitle').textContent = `${filename} · ${data.points.length ? '位置点轨迹' : '线段轨迹'}`;
+        document.getElementById('routeSubtitle').textContent = `${filename} · ${data.points.length ? t('routeTypePoints') : t('routeTypeLines')}`;
         document.getElementById('fileName').textContent = filename;
-        document.getElementById('pointCount').textContent = `${count.toLocaleString()} 个点`;
-        document.getElementById('gapCount').textContent = data.points.length ? `${gapCount} 段` : '—';
+        document.getElementById('pointCount').textContent = t('pointCount', count);
+        document.getElementById('gapCount').textContent = data.points.length ? t('longGaps', gapCount) : '—';
         document.getElementById('largestGap').textContent = largestGapMeters ? formatDistance(largestGapMeters) : '—';
         document.getElementById('distance').textContent = formatDistance(recordedDistanceMeters);
         document.getElementById('duration').textContent = Number.isFinite(elapsedMs) && elapsedMs >= 0 ? formatDuration(elapsedMs) : '—';
         document.getElementById('startTime').textContent = formatTime(first?.time);
         document.getElementById('endTime').textContent = formatTime(last?.time);
-        document.getElementById('startDetail').textContent = first?.time || '时间未提供';
-        document.getElementById('endDetail').textContent = last?.time || '时间未提供';
+        document.getElementById('startDetail').textContent = first?.time || t('timeMissing');
+        document.getElementById('endDetail').textContent = last?.time || t('timeMissing');
         document.getElementById('startCoord').textContent = formatCoord(first);
         document.getElementById('endCoord').textContent = formatCoord(last);
         document.getElementById('emptyState').classList.add('hidden');
         document.getElementById('fitButton').disabled = !currentBounds;
         document.getElementById('fitMapButton').disabled = !currentBounds;
-        if (currentBounds) fitRoute();
+        if (currentBounds && shouldFit) fitRoute();
       }
 
       function addEndpoint(point, label, color) {
         const marker = L.circleMarker([point.lat, point.mapLng ?? point.lng], { radius:7, color:'#fff', weight:3, fillColor:color, fillOpacity:1 });
-        const extra = point.altitude !== null ? `<br>高度：${Math.round(point.altitude).toLocaleString()} m` : '';
-        marker.bindPopup(`<div class="popup-title">${label}</div><div class="popup-sub">${escapeHtml(point.time || '时间未提供')}<br>${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}${extra}</div>`);
+        const extra = point.altitude !== null ? `<br>${t('altitude')}: ${Math.round(point.altitude).toLocaleString(numberLocale())} ${t('meters')}` : '';
+        marker.bindPopup(`<div class="popup-title">${label}</div><div class="popup-sub">${escapeHtml(point.time || t('timeMissing'))}<br>${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}${extra}</div>`);
         marker.addTo(endpointLayer);
       }
 
@@ -404,14 +508,15 @@
       }
       function formatTime(value) {
         const date = parseDate(value);
-        return date ? new Intl.DateTimeFormat('zh-CN', { dateStyle:'medium', timeStyle:'short', timeZone:'UTC' }).format(date) + ' UTC' : '—';
+        return date ? new Intl.DateTimeFormat(numberLocale(), { dateStyle:'medium', timeStyle:'short', timeZone:'UTC' }).format(date) + ' UTC' : '—';
       }
       function formatDuration(ms) {
         const minutes = Math.round(ms / 60000);
         const hours = Math.floor(minutes / 60);
-        return hours ? `${hours} 小时 ${minutes % 60} 分` : `${minutes} 分钟`;
+        return hours ? `${hours} ${t('hours')} ${minutes % 60} ${t('minutes')}` : `${minutes} ${t('minutes')}`;
       }
-      function formatDistance(meters) { return meters >= 1000 ? `${(meters / 1000).toLocaleString('zh-CN', { maximumFractionDigits:1 })} km` : `${Math.round(meters)} m`; }
+      function numberLocale() { return currentLanguage === 'en' ? 'en' : currentLanguage === 'zh-Hans' ? 'zh-CN' : 'zh-TW'; }
+      function formatDistance(meters) { return meters >= 1000 ? `${(meters / 1000).toLocaleString(numberLocale(), { maximumFractionDigits:1 })} ${t('km')}` : `${Math.round(meters).toLocaleString(numberLocale())} ${t('meters')}`; }
       function formatCoord(point) { return point ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : '—'; }
       function escapeHtml(value) { return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char])); }
       function fitRoute() { if (currentBounds) map.fitBounds(currentBounds, { padding:[48,48], maxZoom:12 }); }
