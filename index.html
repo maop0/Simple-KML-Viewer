@@ -289,9 +289,14 @@
       const dropzone = document.getElementById('dropzone');
       const errorMessage = document.getElementById('errorMessage');
       const loadedRoutes = [];
+      const routeRenderQueue = [];
+      let routeRenderScheduled = false;
       let routeSequence = 0;
       let currentBounds = null;
       const MAX_POINT_GAP_METERS = 20000;
+      const MAX_VISIBLE_POINT_MARKERS = 500;
+
+      map.on('click', event => showNearestPointPopup(event.latlng));
 
       function updateWorldMinZoom() {
         const minZoom = Math.max(1, Math.ceil(Math.log2((map.getSize().x + 32) / 256)));
@@ -303,40 +308,70 @@
       document.getElementById('browseButton').addEventListener('click', () => fileInput.click());
       fileInput.addEventListener('change', event => {
         const files = [...(event.target.files || [])];
-        files.filter(file => /\.(kml|gpx)$/i.test(file.name)).forEach(readFile);
-        if (files.length && !files.some(file => /\.(kml|gpx)$/i.test(file.name))) showError(t('invalidDrop'));
+        const supportedFiles = files.filter(file => /\.(kml|gpx)$/i.test(file.name));
+        if (supportedFiles.length) readFiles(supportedFiles);
+        else if (files.length) showError(t('invalidDrop'));
         event.target.value = '';
       });
       for (const eventName of ['dragenter', 'dragover']) dropzone.addEventListener(eventName, event => { event.preventDefault(); dropzone.classList.add('dragging'); });
       for (const eventName of ['dragleave', 'drop']) dropzone.addEventListener(eventName, event => { event.preventDefault(); dropzone.classList.remove('dragging'); });
       dropzone.addEventListener('drop', event => {
         const files = [...(event.dataTransfer?.files || [])].filter(candidate => /\.(kml|gpx)$/i.test(candidate.name));
-        if (files.length) files.forEach(readFile); else showError(t('invalidDrop'));
+        if (files.length) readFiles(files); else showError(t('invalidDrop'));
       });
       document.getElementById('fitButton').addEventListener('click', fitRoute);
       document.getElementById('fitMapButton').addEventListener('click', fitRoute);
       document.getElementById('completePointsButton').addEventListener('click', completeLongGaps);
 
-      function readFile(file) {
+      function readFiles(files) {
         hideError();
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const isGpx = /\.gpx$/i.test(file.name);
-            const xml = new DOMParser().parseFromString(String(reader.result), 'application/xml');
-            if (xml.querySelector('parsererror')) throw new Error(t(isGpx ? 'invalidGpx' : 'invalidKml'));
-            const data = isGpx ? parseGpx(xml, file.name) : parseKml(xml, file.name);
-            if (!data.points.length && !data.lines.length && !(data.markers || []).length) throw new Error(t('noCoordinates'));
-            const route = { id: ++routeSequence, data, filename: file.name, visible: true, bounds: null, layer: null, endpointLayer: null };
-            loadedRoutes.push(route);
-            showData(data, file.name, true, route);
-            renderRouteList();
-          } catch (error) {
-            showError(error instanceof Error ? error.message : t('unreadableKml'));
+        let remaining = files.length;
+        const routes = [];
+        const errors = [];
+        for (const [fileIndex, file] of files.entries()) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const isGpx = /\.gpx$/i.test(file.name);
+              const xml = new DOMParser().parseFromString(String(reader.result), 'application/xml');
+              if (xml.querySelector('parsererror')) throw new Error(t(isGpx ? 'invalidGpx' : 'invalidKml'));
+              const data = isGpx ? parseGpx(xml, file.name) : parseKml(xml, file.name);
+              if (!data.points.length && !data.lines.length && !(data.markers || []).length) throw new Error(t('noCoordinates'));
+              routes[fileIndex] = { id: ++routeSequence, data, filename: file.name, visible: true, bounds: null, layer: null, endpointLayer: null };
+            } catch (error) {
+              errors.push(error instanceof Error ? error.message : t('unreadableKml'));
+            }
+            finishFile();
+          };
+          reader.onerror = () => { errors.push(`${file.name}: ${t('readFailed')}`); finishFile(); };
+          reader.readAsText(file);
+        }
+        function finishFile() {
+          remaining--;
+          if (remaining > 0) return;
+          if (errors.length) showError(errors.join(' · '));
+          const validRoutes = routes.filter(Boolean);
+          if (!validRoutes.length) return;
+          loadedRoutes.push(...validRoutes);
+          routeRenderQueue.push(...validRoutes);
+          renderNextRoute();
+        }
+      }
+
+      function renderNextRoute() {
+        if (routeRenderScheduled) return;
+        routeRenderScheduled = true;
+        requestAnimationFrame(() => {
+          routeRenderScheduled = false;
+          const route = routeRenderQueue.shift();
+          if (route) showData(route.data, route.filename, false, route, false);
+          if (routeRenderQueue.length) {
+            renderNextRoute();
+            return;
           }
-        };
-        reader.onerror = () => showError(t('readFailed'));
-        reader.readAsText(file);
+          renderRouteList();
+          if (route?.bounds) fitRoute();
+        });
       }
 
       function parseKml(xml, filename) {
@@ -412,7 +447,7 @@
         return { lng: parts[0], lat: parts[1], altitude: Number.isFinite(parts[2]) ? parts[2] : null };
       }
 
-      function showData(data, filename, shouldFit = true, route = null) {
+      function showData(data, filename, shouldFit = true, route = null, updateList = true) {
         route = route || lastRouteDisplay;
         if (!route) return;
         if (route.layer) map.removeLayer(route.layer);
@@ -427,8 +462,10 @@
         let gapCount = 0;
         let largestGapMeters = 0;
         const gapEndpointDistances = new Map();
+        const routeLines = [];
         if (data.points.length > 1) {
           assignMapLongitudes(data.points);
+          let currentLine = [];
           for (let index = 1; index < data.points.length; index++) {
             const previous = data.points[index - 1];
             const point = data.points[index];
@@ -438,19 +475,18 @@
               gapCount++;
               largestGapMeters = Math.max(largestGapMeters, gapDistanceMeters);
               gapEndpointDistances.set(index, gapDistanceMeters);
+              if (currentLine.length > 1) routeLines.push(currentLine);
+              currentLine = [];
               bounds.extend([point.lat, point.mapLng]);
               continue;
             }
-            L.polyline([[previous.lat, previous.mapLng], [point.lat, point.mapLng]], {
-              color: '#7f9fbd',
-              weight: 2,
-              opacity: .78,
-              dashArray: '2 6',
-              lineCap: 'round'
-            }).addTo(routeLayer);
+            if (!currentLine.length) currentLine.push([previous.lat, previous.mapLng]);
+            currentLine.push([point.lat, point.mapLng]);
             bounds.extend([previous.lat, previous.mapLng]);
             bounds.extend([point.lat, point.mapLng]);
           }
+          if (currentLine.length > 1) routeLines.push(currentLine);
+          const markerStep = Math.max(1, Math.ceil(data.points.length / MAX_VISIBLE_POINT_MARKERS));
           for (const [index, point] of data.points.entries()) {
             bounds.extend([point.lat, point.mapLng]);
             if (gapEndpointDistances.has(index)) {
@@ -459,6 +495,7 @@
                 radius: 5, color: '#e58b20', weight: 1.5, fillColor: '#fff', fillOpacity: .95
               }).bindPopup(`<div class="popup-title">${t('gapPopupTitle')}</div><div class="popup-sub">${t('fromPrevious')} ${formatDistance(gapMeters)}<br>${t('gapThresholdShort')}</div>`).addTo(routeLayer);
             }
+            if (index % markerStep !== 0 && index !== data.points.length - 1) continue;
             const marker = L.circleMarker([point.lat, point.mapLng], {
               radius: point.synthetic ? 3.2 : 2.7, color: '#fff', weight: .8, fillColor: point.synthetic ? '#75b7ff' : '#1677ff', fillOpacity: .95
             });
@@ -471,8 +508,12 @@
             marker.addTo(routeLayer);
           }
         } else {
+          const totalLinePoints = data.lines.reduce((sum, line) => sum + line.length, 0);
+          const markerStep = Math.max(1, Math.ceil(totalLinePoints / MAX_VISIBLE_POINT_MARKERS));
+          let absolutePointIndex = 0;
           for (const line of data.lines) {
             assignMapLongitudes(line);
+            let currentLine = [];
             for (let index = 0; index < line.length; index++) {
               const point = line[index];
               if (index > 0) {
@@ -481,25 +522,40 @@
                 if (gapDistanceMeters > MAX_POINT_GAP_METERS) {
                   gapCount++;
                   largestGapMeters = Math.max(largestGapMeters, gapDistanceMeters);
+                  if (currentLine.length > 1) routeLines.push(currentLine);
+                  currentLine = [];
                   L.circleMarker([point.lat, point.mapLng], {
                     radius:5, color:'#e58b20', weight:1.5, fillColor:'#fff', fillOpacity:.95
                   }).bindPopup(`<div class="popup-title">${t('gapPopupTitle')}</div><div class="popup-sub">${t('fromPrevious')} ${formatDistance(gapDistanceMeters)}<br>${t('gapThresholdShort')}</div>`).addTo(routeLayer);
                 } else {
-                  L.polyline([[previous.lat, previous.mapLng], [point.lat, point.mapLng]], { color:'#7f9fbd', weight:2, opacity:.8, dashArray:'2 6', lineCap:'round' }).addTo(routeLayer);
+                  if (!currentLine.length) currentLine.push([previous.lat, previous.mapLng]);
+                  currentLine.push([point.lat, point.mapLng]);
                 }
               }
-              const marker = L.circleMarker([point.lat, point.mapLng ?? point.lng], { radius:point.synthetic ? 3.2 : 2.7, color:'#fff', weight:.8, fillColor:point.synthetic ? '#75b7ff' : '#1677ff', fillOpacity:.95 });
-              const details = [
-                point.time || t('timeMissing'),
-                point.altitude !== null ? `${t('altitude')}: ${Math.round(point.altitude).toLocaleString(numberLocale())} ${t('meters')}` : ''
-              ].filter(Boolean).map(escapeHtml).join('<br>');
-              marker.bindPopup(`<div class="popup-title">${t('pointPopupTitle')}</div><div class="popup-sub">${details}</div>`).addTo(routeLayer);
+              if (absolutePointIndex % markerStep === 0 || index === line.length - 1) {
+                const marker = L.circleMarker([point.lat, point.mapLng ?? point.lng], { radius:point.synthetic ? 3.2 : 2.7, color:'#fff', weight:.8, fillColor:point.synthetic ? '#75b7ff' : '#1677ff', fillOpacity:.95 });
+                const details = [
+                  point.time || t('timeMissing'),
+                  point.altitude !== null ? `${t('altitude')}: ${Math.round(point.altitude).toLocaleString(numberLocale())} ${t('meters')}` : ''
+                ].filter(Boolean).map(escapeHtml).join('<br>');
+                marker.bindPopup(`<div class="popup-title">${t('pointPopupTitle')}</div><div class="popup-sub">${details}</div>`).addTo(routeLayer);
+              }
+              absolutePointIndex++;
               bounds.extend([point.lat, point.mapLng ?? point.lng]);
             }
+            if (currentLine.length > 1) routeLines.push(currentLine);
           }
         }
 
-        for (const point of data.markers || []) {
+        if (routeLines.length) L.polyline(routeLines, {
+          color:'#7f9fbd', weight:2, opacity:.8, dashArray:'2 6', lineCap:'round', interactive:false
+        }).addTo(routeLayer);
+
+        const waypoints = data.markers || [];
+        const waypointStep = Math.max(1, Math.ceil(waypoints.length / MAX_VISIBLE_POINT_MARKERS));
+        for (const [index, point] of waypoints.entries()) {
+          bounds.extend([point.lat, point.lng]);
+          if (index % waypointStep !== 0 && index !== waypoints.length - 1) continue;
           const marker = L.circleMarker([point.lat, point.lng], { radius:4, color:'#fff', weight:1.5, fillColor:'#1677ff', fillOpacity:.95 });
           const details = [
             point.name,
@@ -507,7 +563,6 @@
             point.altitude !== null ? `${t('altitude')}: ${Math.round(point.altitude).toLocaleString(numberLocale())} ${t('meters')}` : ''
           ].filter(Boolean).map(escapeHtml).join('<br>');
           marker.bindPopup(`<div class="popup-title">${escapeHtml(point.name || t('waypoint'))}</div><div class="popup-sub">${details}</div>`).addTo(routeLayer);
-          bounds.extend([point.lat, point.lng]);
         }
 
         const endpoints = data.points.length ? [data.points[0], data.points[data.points.length - 1]] : data.lines.length ? [data.lines[0][0], data.lines[data.lines.length - 1].at(-1)] : (data.markers || []).length ? [data.markers[0], data.markers.at(-1)] : [];
@@ -564,7 +619,7 @@
         document.getElementById('fitButton').disabled = !currentBounds;
         document.getElementById('fitMapButton').disabled = !currentBounds;
         document.getElementById('completePointsButton').disabled = !hasLongGap(data);
-        renderRouteList();
+        if (updateList) renderRouteList();
         if (currentBounds && shouldFit) fitRoute();
       }
 
@@ -641,6 +696,44 @@
           row.append(visibility, select, remove);
           list.append(row);
         }
+      }
+
+      function showNearestPointPopup(latlng) {
+        const clicked = map.latLngToContainerPoint(latlng);
+        let nearest = null;
+        let nearestDistance = 12 * 12;
+        for (const route of loadedRoutes) {
+          if (!route.visible) continue;
+          const visit = (point, title, details) => {
+            const screenPoint = map.latLngToContainerPoint([point.lat, point.mapLng ?? point.lng]);
+            const distance = screenPoint.distanceTo(clicked) ** 2;
+            if (distance < nearestDistance) {
+              nearestDistance = distance;
+              nearest = { point, title, details, route };
+            }
+          };
+          const data = route.data;
+          if (data.points.length) {
+            data.points.forEach((point, index) => visit(point, t(point.synthetic ? 'interpolatedPoint' : 'pointPopupTitle'), [
+              point.time || t('timeMissing'),
+              point.altitude !== null ? `${t('altitude')}: ${Math.round(point.altitude).toLocaleString(numberLocale())} ${t('meters')}` : '',
+              `${t('recordPoint')} ${index + 1} / ${data.points.length}`
+            ].filter(Boolean)));
+          } else {
+            for (const line of data.lines) line.forEach(point => visit(point, t('pointPopupTitle'), [
+              point.time || t('timeMissing'),
+              point.altitude !== null ? `${t('altitude')}: ${Math.round(point.altitude).toLocaleString(numberLocale())} ${t('meters')}` : ''
+            ].filter(Boolean)));
+          }
+          for (const point of data.markers || []) visit(point, escapeHtml(point.name || t('waypoint')), [
+            point.name,
+            point.time || t('timeMissing'),
+            point.altitude !== null ? `${t('altitude')}: ${Math.round(point.altitude).toLocaleString(numberLocale())} ${t('meters')}` : ''
+          ].filter(Boolean));
+        }
+        if (!nearest) return;
+        const content = `<div class="popup-title">${escapeHtml(nearest.route.filename)} · ${nearest.title}</div><div class="popup-sub">${nearest.details.map(escapeHtml).join('<br>')}</div>`;
+        L.popup({ maxWidth:280 }).setLatLng([nearest.point.lat, nearest.point.mapLng ?? nearest.point.lng]).setContent(content).openOn(map);
       }
 
       function hasLongGap(data) {
