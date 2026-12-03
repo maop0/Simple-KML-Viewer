@@ -133,12 +133,12 @@
         </section>
 
         <section class="section">
-          <div class="section-heading"><span data-i18n="continuity">Data continuity</span> <span class="tag" data-i18n="gapThreshold">Gap &gt; 10 km</span></div>
+          <div class="section-heading"><span data-i18n="continuity">Data continuity</span> <span class="tag" data-i18n="gapThreshold">Gap &gt; 20 km</span></div>
           <div class="stats">
             <div class="stat"><div class="stat-label" data-i18n="longGaps">Long gaps</div><div class="stat-value" id="gapCount">—</div></div>
             <div class="stat"><div class="stat-label" data-i18n="largestGap">Largest unconnected gap</div><div class="stat-value" id="largestGap">—</div></div>
           </div>
-          <div class="subtle" style="margin-top:10px" data-i18n="continuityHelp">Dots show recorded positions from the file. Dashed lines connect adjacent records only and do not imply samples in between. Segments over 10 km are not connected; an orange ring marks the record after each gap.</div>
+          <div class="subtle" style="margin-top:10px" data-i18n="continuityHelp">Dots show recorded positions from the file. Dashed lines connect adjacent records only and do not imply samples in between. Segments over 20 km are not connected; an orange ring marks the record after each gap.</div>
         </section>
 
         <section class="section">
@@ -153,14 +153,14 @@
           <div class="timeline">
             <div class="timeline-row"><span class="legend-point" style="background:#1677ff"></span><span data-i18n="actualPoint">Recorded point</span></div>
             <div class="timeline-row"><span class="legend-line" style="background:repeating-linear-gradient(90deg,#7f9fbd 0 3px,transparent 3px 6px)"></span><span data-i18n="connection">Connection between points (no samples)</span></div>
-            <div class="timeline-row"><span class="legend-point" style="background:#fff;border:2px solid #e58b20;width:10px;height:10px"></span><span data-i18n="gapMarker">More than 10 km from previous point</span></div>
+            <div class="timeline-row"><span class="legend-point" style="background:#fff;border:2px solid #e58b20;width:10px;height:10px"></span><span data-i18n="gapMarker">More than 20 km from previous point</span></div>
             <div class="timeline-row"><span class="legend-point"></span><span data-i18n="start">Start</span> <span class="legend-point end" style="margin-left:8px"></span><span data-i18n="end">End</span></div>
           </div>
         </section>
       </aside>
       <section class="map-wrap" aria-label="Route map" data-i18n-aria="mapLabel">
         <div id="map"></div>
-        <div class="map-tools"><button class="btn" id="fitMapButton" type="button" disabled>⌖　<span data-i18n="locateRoute">Locate route</span></button></div>
+        <div class="map-tools"><button class="btn" id="completePointsButton" type="button" disabled data-i18n="completePoints">补全至 20 km</button><button class="btn" id="fitMapButton" type="button" disabled>⌖　<span data-i18n="locateRoute">Locate route</span></button></div>
         <div class="empty" id="emptyState"><div class="empty-card"><div class="empty-icon">⌁</div><h2 data-i18n="emptyTitle">View your KML route on the map</h2><p data-i18n="emptyHelp">Open a KML file and its route will be drawn on the map. Flight paths, GPS tracks, and other KML files containing points or lines are supported.</p></div></div>
       </section>
     </div>
@@ -170,13 +170,13 @@
     (() => {
       const messages = {
         'zh-Hans': {
-          brand:'航迹图', brandSubtitle:'KML 轨迹查看器', noFile:'尚未打开文件', fitRoute:'适配航迹', openKml:'打开 KML', overview:'航迹总览', waitingRoute:'等待载入航迹', routeInstructions:'选择或拖入 KML 文件，在地图上查看路线。', importRoute:'导入 KML 航迹', dropInstructions:'支持 .kml 文件，也可以拖到这里', browse:'浏览', routeSummary:'航程摘要', pointCount:n=>`${Number(n).toLocaleString('zh-CN')} 个点`, recordedDistance:'有记录路段长度', flightDuration:'飞行时长', departureTime:'起飞时间', arrivalTime:'抵达时间', continuity:'数据连续性', gapThreshold:'点距 > 10 km', longGaps:n=>`${Number(n).toLocaleString('zh-CN')} 段`, largestGap:'最大未连接点距', continuityHelp:'圆点是文件中的实际记录位置。虚线仅连接相邻记录，不代表中间有采样；相邻点直线距离超过 10 公里时不连线，并以橙色圆环标出跨过间隔后的记录点。', endpoints:'航迹端点', start:'起点', end:'终点', legend:'地图图例', actualPoint:'实际数据点', connection:'点间连接（无采样）', gapMarker:'与前一点距 > 10 km', mapLabel:'航迹地图', locateRoute:'定位航迹', emptyTitle:'在地图上查看你的 KML 轨迹', emptyHelp:'打开一个 KML 文件，航迹会自动绘制在地图上。支持航班轨迹、GPS 记录和其他包含点或线的 KML 文件。', switchLanguage:'选择语言', languageMenu:'选择语言', routeTypePoints:'位置点轨迹', routeTypeLines:'线段轨迹', untitledRoute:'未命名航迹', gapPopupTitle:'长间隔后的记录点', fromPrevious:'与前一记录点相距', gapThresholdShort:'超过 10 公里阈值', pointPopupTitle:'实际数据点', timeMissing:'时间未提供', altitude:'高度', recordPoint:'记录点', invalidDrop:'请拖入 .kml 文件。', invalidKml:'文件不是有效的 KML/XML。', noCoordinates:'没有找到可显示的坐标点或路线。', unreadableKml:'无法读取这个 KML 文件。', readFailed:'读取文件失败，请重试。', hours:'小时', minutes:'分钟', meters:'米', km:'公里'
+          brand:'航迹图', brandSubtitle:'KML 轨迹查看器', noFile:'尚未打开文件', fitRoute:'适配航迹', openKml:'打开 KML', overview:'航迹总览', waitingRoute:'等待载入航迹', routeInstructions:'选择或拖入 KML 文件，在地图上查看路线。', importRoute:'导入 KML 航迹', dropInstructions:'支持 .kml 文件，也可以拖到这里', browse:'浏览', routeSummary:'航程摘要', pointCount:n=>`${Number(n).toLocaleString('zh-CN')} 个点`, recordedDistance:'有记录路段长度', flightDuration:'飞行时长', departureTime:'起飞时间', arrivalTime:'抵达时间', continuity:'数据连续性', gapThreshold:'点距 > 20 km', longGaps:n=>`${Number(n).toLocaleString('zh-CN')} 段`, largestGap:'最大未连接点距', continuityHelp:'蓝色圆点为 KML 中的记录位置，浅蓝圆点为自动补全的估算位置。虚线仅连接相邻点；补全前，点距超过 20 公里的间隔不会连线。', endpoints:'航迹端点', start:'起点', end:'终点', legend:'地图图例', actualPoint:'实际数据点', connection:'点间连接（无采样）', gapMarker:'与前一点距 > 20 km', mapLabel:'航迹地图', locateRoute:'定位航迹', completePoints:'补全至 20 km', emptyTitle:'在地图上查看你的 KML 轨迹', emptyHelp:'打开一个 KML 文件，航迹会自动绘制在地图上。支持航班轨迹、GPS 记录和其他包含点或线的 KML 文件。', switchLanguage:'选择语言', languageMenu:'选择语言', routeTypePoints:'位置点轨迹', routeTypeLines:'线段轨迹', untitledRoute:'未命名航迹', gapPopupTitle:'长间隔后的记录点', fromPrevious:'与前一记录点相距', gapThresholdShort:'超过 20 公里阈值', pointPopupTitle:'实际数据点', interpolatedPoint:'自动补全点（估算位置）', timeMissing:'时间未提供', altitude:'高度', recordPoint:'记录点', invalidDrop:'请拖入 .kml 文件。', invalidKml:'文件不是有效的 KML/XML。', noCoordinates:'没有找到可显示的坐标点或路线。', unreadableKml:'无法读取这个 KML 文件。', readFailed:'读取文件失败，请重试。', hours:'小时', minutes:'分钟', meters:'米', km:'公里'
         },
         en: {
-          brand:'Flight Path', brandSubtitle:'KML Track Viewer', noFile:'No file open', fitRoute:'Fit route', openKml:'Open KML', overview:'FLIGHT OVERVIEW', waitingRoute:'Waiting for a route', routeInstructions:'Choose or drop a KML file to view its route on the map.', importRoute:'Import KML route', dropInstructions:'KML files are supported. You can also drop one here.', browse:'Browse', routeSummary:'Route summary', pointCount:n=>`${Number(n).toLocaleString('en')} ${Number(n) === 1 ? 'point' : 'points'}`, recordedDistance:'Recorded distance', flightDuration:'Flight duration', departureTime:'Departure time', arrivalTime:'Arrival time', continuity:'Data continuity', gapThreshold:'Gap > 10 km', longGaps:n=>`${Number(n).toLocaleString('en')} ${Number(n) === 1 ? 'segment' : 'segments'}`, largestGap:'Largest unconnected gap', continuityHelp:'Dots show recorded positions from the file. Dashed lines connect adjacent records only and do not imply samples in between. Segments over 10 km are not connected; an orange ring marks the record after each gap.', endpoints:'Route endpoints', start:'Start', end:'End', legend:'Map legend', actualPoint:'Recorded point', connection:'Connection between points (no samples)', gapMarker:'More than 10 km from previous point', mapLabel:'Route map', locateRoute:'Locate route', emptyTitle:'View your KML route on the map', emptyHelp:'Open a KML file and its route will be drawn on the map. Flight paths, GPS tracks, and other KML files containing points or lines are supported.', switchLanguage:'Choose language', languageMenu:'Choose language', routeTypePoints:'Point route', routeTypeLines:'Line route', untitledRoute:'Untitled route', gapPopupTitle:'Record after a long gap', fromPrevious:'Distance from previous record', gapThresholdShort:'Exceeds the 10 km threshold', pointPopupTitle:'Recorded point', timeMissing:'Time not provided', altitude:'Altitude', recordPoint:'Point', invalidDrop:'Please drop a .kml file.', invalidKml:'This is not a valid KML/XML file.', noCoordinates:'No displayable coordinates or routes were found.', unreadableKml:'Unable to read this KML file.', readFailed:'Could not read the file. Please try again.', hours:'hr', minutes:'min', meters:'m', km:'km'
+          brand:'Flight Path', brandSubtitle:'KML Track Viewer', noFile:'No file open', fitRoute:'Fit route', openKml:'Open KML', overview:'FLIGHT OVERVIEW', waitingRoute:'Waiting for a route', routeInstructions:'Choose or drop a KML file to view its route on the map.', importRoute:'Import KML route', dropInstructions:'KML files are supported. You can also drop one here.', browse:'Browse', routeSummary:'Route summary', pointCount:n=>`${Number(n).toLocaleString('en')} ${Number(n) === 1 ? 'point' : 'points'}`, recordedDistance:'Recorded distance', flightDuration:'Flight duration', departureTime:'Departure time', arrivalTime:'Arrival time', continuity:'Data continuity', gapThreshold:'Gap > 20 km', longGaps:n=>`${Number(n).toLocaleString('en')} ${Number(n) === 1 ? 'segment' : 'segments'}`, largestGap:'Largest unconnected gap', continuityHelp:'Blue dots are recorded KML positions; pale blue dots were estimated by filling gaps. Dashed lines connect adjacent points. Before filling, gaps over 20 km are left unconnected.', endpoints:'Route endpoints', start:'Start', end:'End', legend:'Map legend', actualPoint:'Recorded point', connection:'Connection between points (no samples)', gapMarker:'More than 20 km from previous point', mapLabel:'Route map', locateRoute:'Locate route', completePoints:'Fill gaps to 20 km', emptyTitle:'View your KML route on the map', emptyHelp:'Open a KML file and its route will be drawn on the map. Flight paths, GPS tracks, and other KML files containing points or lines are supported.', switchLanguage:'Choose language', languageMenu:'Choose language', routeTypePoints:'Point route', routeTypeLines:'Line route', untitledRoute:'Untitled route', gapPopupTitle:'Record after a long gap', fromPrevious:'Distance from previous record', gapThresholdShort:'Exceeds the 20 km threshold', pointPopupTitle:'Recorded point', interpolatedPoint:'Automatically filled point (estimated)', timeMissing:'Time not provided', altitude:'Altitude', recordPoint:'Point', invalidDrop:'Please drop a .kml file.', invalidKml:'This is not a valid KML/XML file.', noCoordinates:'No displayable coordinates or routes were found.', unreadableKml:'Unable to read this KML file.', readFailed:'Could not read the file. Please try again.', hours:'hr', minutes:'min', meters:'m', km:'km'
         },
         'zh-Hant': {
-          brand:'航跡圖', brandSubtitle:'KML 航跡檢視器', noFile:'尚未開啟檔案', fitRoute:'適配航跡', openKml:'開啟 KML', overview:'航跡總覽', waitingRoute:'等待載入航跡', routeInstructions:'選擇或拖入 KML 檔案，即可在地圖上查看路線。', importRoute:'匯入 KML 航跡', dropInstructions:'支援 .kml 檔案，也可以拖曳到這裡', browse:'瀏覽', routeSummary:'航程摘要', pointCount:n=>`${Number(n).toLocaleString('zh-TW')} 個點`, recordedDistance:'有記錄路段長度', flightDuration:'飛行時間', departureTime:'起飛時間', arrivalTime:'抵達時間', continuity:'資料連續性', gapThreshold:'點距 > 10 km', longGaps:n=>`${Number(n).toLocaleString('zh-TW')} 段`, largestGap:'最大未連接點距', continuityHelp:'圓點是檔案中的實際記錄位置。虛線僅連接相鄰記錄，不代表中間有取樣；相鄰點直線距離超過 10 公里時不連線，並以橘色圓環標示跨過間隔後的記錄點。', endpoints:'航跡端點', start:'起點', end:'終點', legend:'地圖圖例', actualPoint:'實際資料點', connection:'點間連線（無取樣）', gapMarker:'與前一點距離 > 10 km', mapLabel:'航跡地圖', locateRoute:'定位航跡', emptyTitle:'在地圖上查看你的 KML 航跡', emptyHelp:'開啟 KML 檔案後，航跡會自動繪製在地圖上。支援航班航跡、GPS 記錄，以及其他包含點或線的 KML 檔案。', switchLanguage:'選擇語言', languageMenu:'選擇語言', routeTypePoints:'位置點航跡', routeTypeLines:'線段航跡', untitledRoute:'未命名航跡', gapPopupTitle:'長間隔後的記錄點', fromPrevious:'與前一記錄點相距', gapThresholdShort:'超過 10 公里門檻', pointPopupTitle:'實際資料點', timeMissing:'未提供時間', altitude:'高度', recordPoint:'記錄點', invalidDrop:'請拖入 .kml 檔案。', invalidKml:'檔案不是有效的 KML/XML。', noCoordinates:'找不到可顯示的座標點或路線。', unreadableKml:'無法讀取這個 KML 檔案。', readFailed:'讀取檔案失敗，請重試。', hours:'小時', minutes:'分鐘', meters:'公尺', km:'公里'
+          brand:'航跡圖', brandSubtitle:'KML 航跡檢視器', noFile:'尚未開啟檔案', fitRoute:'適配航跡', openKml:'開啟 KML', overview:'航跡總覽', waitingRoute:'等待載入航跡', routeInstructions:'選擇或拖入 KML 檔案，即可在地圖上查看路線。', importRoute:'匯入 KML 航跡', dropInstructions:'支援 .kml 檔案，也可以拖曳到這裡', browse:'瀏覽', routeSummary:'航程摘要', pointCount:n=>`${Number(n).toLocaleString('zh-TW')} 個點`, recordedDistance:'有記錄路段長度', flightDuration:'飛行時間', departureTime:'起飛時間', arrivalTime:'抵達時間', continuity:'資料連續性', gapThreshold:'點距 > 20 km', longGaps:n=>`${Number(n).toLocaleString('zh-TW')} 段`, largestGap:'最大未連接點距', continuityHelp:'藍色圓點為 KML 中的記錄位置，淺藍圓點為自動補全的估算位置。虛線僅連接相鄰點；補全前，點距超過 20 公里的間隔不會連線。', endpoints:'航跡端點', start:'起點', end:'終點', legend:'地圖圖例', actualPoint:'實際資料點', connection:'點間連線（無採樣）', gapMarker:'與前一點距離 > 20 km', mapLabel:'航跡地圖', locateRoute:'定位航跡', completePoints:'補全至 20 km', emptyTitle:'在地圖上查看你的 KML 航跡', emptyHelp:'開啟 KML 檔案後，航跡會自動繪製在地圖上。支援航班航跡、GPS 記錄，以及其他包含點或線的 KML 檔案。', switchLanguage:'選擇語言', languageMenu:'選擇語言', routeTypePoints:'位置點航跡', routeTypeLines:'線段航跡', untitledRoute:'未命名航跡', gapPopupTitle:'長間隔後的記錄點', fromPrevious:'與前一記錄點相距', gapThresholdShort:'超過 20 公里門檻', pointPopupTitle:'實際資料點', interpolatedPoint:'自動補全點（估算位置）', timeMissing:'未提供時間', altitude:'高度', recordPoint:'記錄點', invalidDrop:'請拖入 .kml 檔案。', invalidKml:'檔案不是有效的 KML/XML。', noCoordinates:'找不到可顯示的座標點或路線。', unreadableKml:'無法讀取這個 KML 檔案。', readFailed:'讀取檔案失敗，請重試。', hours:'小時', minutes:'分鐘', meters:'公尺', km:'公里'
         }
       };
       let currentLanguage;
@@ -277,6 +277,7 @@
       let routeLayer = null;
       let endpointLayer = null;
       let currentBounds = null;
+      const MAX_POINT_GAP_METERS = 20000;
 
       function updateWorldMinZoom() {
         const minZoom = Math.max(1, Math.ceil(Math.log2((map.getSize().x + 32) / 256)));
@@ -299,6 +300,7 @@
       });
       document.getElementById('fitButton').addEventListener('click', fitRoute);
       document.getElementById('fitMapButton').addEventListener('click', fitRoute);
+      document.getElementById('completePointsButton').addEventListener('click', completeLongGaps);
 
       function readFile(file) {
         hideError();
@@ -371,7 +373,7 @@
             const previous = data.points[index - 1];
             const point = data.points[index];
             const gapDistanceMeters = haversineDistanceMeters(previous, point);
-            const isGap = gapDistanceMeters > 10000;
+            const isGap = gapDistanceMeters > MAX_POINT_GAP_METERS;
             if (isGap) {
               gapCount++;
               largestGapMeters = Math.max(largestGapMeters, gapDistanceMeters);
@@ -398,14 +400,14 @@
               }).bindPopup(`<div class="popup-title">${t('gapPopupTitle')}</div><div class="popup-sub">${t('fromPrevious')} ${formatDistance(gapMeters)}<br>${t('gapThresholdShort')}</div>`).addTo(routeLayer);
             }
             const marker = L.circleMarker([point.lat, point.mapLng], {
-              radius: 2.7, color: '#fff', weight: .8, fillColor: '#1677ff', fillOpacity: .95
+              radius: point.synthetic ? 3.2 : 2.7, color: '#fff', weight: .8, fillColor: point.synthetic ? '#75b7ff' : '#1677ff', fillOpacity: .95
             });
             const details = [
               point.time || t('timeMissing'),
               point.altitude !== null ? `${t('altitude')}: ${Math.round(point.altitude).toLocaleString(numberLocale())} ${t('meters')}` : '',
               `${t('recordPoint')} ${index + 1} / ${data.points.length}`
             ].filter(Boolean).map(escapeHtml).join('<br>');
-            marker.bindPopup(`<div class="popup-title">${t('pointPopupTitle')}</div><div class="popup-sub">${details}</div>`);
+            marker.bindPopup(`<div class="popup-title">${t(point.synthetic ? 'interpolatedPoint' : 'pointPopupTitle')}</div><div class="popup-sub">${details}</div>`);
             marker.addTo(routeLayer);
           }
         } else {
@@ -414,7 +416,7 @@
             const path = line.map(point => [point.lat, point.mapLng]);
             L.polyline(path, { color:'#7f9fbd', weight:2, opacity:.8, dashArray:'2 6', lineCap:'round' }).addTo(routeLayer);
             for (const point of line) {
-              L.circleMarker([point.lat, point.lng], { radius:2.7, color:'#fff', weight:.8, fillColor:'#1677ff', fillOpacity:.95 }).addTo(routeLayer);
+              L.circleMarker([point.lat, point.mapLng ?? point.lng], { radius:point.synthetic ? 3.2 : 2.7, color:'#fff', weight:.8, fillColor:point.synthetic ? '#75b7ff' : '#1677ff', fillOpacity:.95 }).addTo(routeLayer);
             }
             path.forEach(point => bounds.extend(point));
           }
@@ -440,7 +442,7 @@
         const recordedDistanceMeters = data.points.length > 1
           ? data.points.slice(1).reduce((sum, point, i) => {
               const segmentDistance = haversineDistanceMeters(data.points[i], point);
-              if (segmentDistance > 10000) return sum;
+              if (segmentDistance > MAX_POINT_GAP_METERS) return sum;
               return sum + segmentDistance;
             }, 0)
           : data.lines.reduce((sum, line) => sum + line.slice(1).reduce((segmentSum, point, i) => segmentSum + haversineDistanceMeters(line[i], point), 0), 0);
@@ -465,7 +467,84 @@
         document.getElementById('emptyState').classList.add('hidden');
         document.getElementById('fitButton').disabled = !currentBounds;
         document.getElementById('fitMapButton').disabled = !currentBounds;
+        document.getElementById('completePointsButton').disabled = !hasLongGap(data);
         if (currentBounds && shouldFit) fitRoute();
+      }
+
+      function completeLongGaps() {
+        if (!lastRouteDisplay) return;
+        const source = lastRouteDisplay.data;
+        if (!source.points.length) {
+          const lines = source.lines.map(line => fillCoordinateGaps(line));
+          showData({ ...source, lines }, lastRouteDisplay.filename, false);
+          return;
+        }
+        const points = fillCoordinateGaps(source.points);
+        showData({ ...source, points }, lastRouteDisplay.filename, false);
+      }
+
+      function hasLongGap(data) {
+        const paths = data.points.length ? [data.points] : data.lines;
+        return paths.some(path => path.slice(1).some((point, index) => haversineDistanceMeters(path[index], point) > MAX_POINT_GAP_METERS));
+      }
+
+      function fillCoordinateGaps(path) {
+        const points = [];
+        for (let index = 0; index < path.length - 1; index++) {
+          const start = path[index];
+          const end = path[index + 1];
+          points.push(start);
+          const distance = haversineDistanceMeters(start, end);
+          const segments = Math.ceil(distance / MAX_POINT_GAP_METERS);
+          for (let segment = 1; segment < segments; segment++) {
+            const fraction = segment / segments;
+            points.push(interpolatePoint(start, end, fraction));
+          }
+        }
+        if (path.length) points.push(path.at(-1));
+        return points;
+      }
+
+      function interpolatePoint(start, end, fraction) {
+        const radians = degrees => degrees * Math.PI / 180;
+        const degrees = value => value * 180 / Math.PI;
+        const lat1 = radians(start.lat);
+        const lng1 = radians(start.lng);
+        const lat2 = radians(end.lat);
+        const lng2 = radians(end.lng);
+        const vector1 = [Math.cos(lat1) * Math.cos(lng1), Math.cos(lat1) * Math.sin(lng1), Math.sin(lat1)];
+        const vector2 = [Math.cos(lat2) * Math.cos(lng2), Math.cos(lat2) * Math.sin(lng2), Math.sin(lat2)];
+        const dot = Math.max(-1, Math.min(1, vector1.reduce((sum, value, index) => sum + value * vector2[index], 0)));
+        const angle = Math.acos(dot);
+        let vector;
+        if (angle < 1e-8) {
+          vector = vector1;
+        } else if (Math.abs(Math.sin(angle)) < 1e-8) {
+          const axis = Math.abs(vector1[0]) < .9 ? [1, 0, 0] : [0, 1, 0];
+          const perpendicular = [
+            vector1[1] * axis[2] - vector1[2] * axis[1],
+            vector1[2] * axis[0] - vector1[0] * axis[2],
+            vector1[0] * axis[1] - vector1[1] * axis[0]
+          ];
+          const length = Math.hypot(...perpendicular);
+          vector = vector1.map((value, index) => value * Math.cos(Math.PI * fraction) + perpendicular[index] / length * Math.sin(Math.PI * fraction));
+        } else {
+          const scale1 = Math.sin((1 - fraction) * angle) / Math.sin(angle);
+          const scale2 = Math.sin(fraction * angle) / Math.sin(angle);
+          vector = vector1.map((value, index) => value * scale1 + vector2[index] * scale2);
+        }
+        const date1 = parseDate(start.time);
+        const date2 = parseDate(end.time);
+        return {
+          lat: degrees(Math.atan2(vector[2], Math.hypot(vector[0], vector[1]))),
+          lng: ((degrees(Math.atan2(vector[1], vector[0]) + Math.PI * 3) % 360) - 180),
+          altitude: Number.isFinite(start.altitude) && Number.isFinite(end.altitude)
+            ? start.altitude + (end.altitude - start.altitude) * fraction
+            : null,
+          name: '',
+          synthetic: true,
+          time: date1 && date2 ? new Date(date1.getTime() + (date2 - date1) * fraction).toISOString() : ''
+        };
       }
 
       function addEndpoint(point, label, color) {
